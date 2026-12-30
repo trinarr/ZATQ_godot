@@ -12,3 +12,6 @@ __pycache__/
 
 # Atomic exporter intermediates
 /assets/**/*.tmp
+
+# Local Android service configuration
+google-services.json

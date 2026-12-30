@@ -1,36 +1,12 @@
-# Godot Android Yandex Ads — project fork
+# Godot Android Yandex Ads для ZATQ
 
-This addon is based on `noctisalamandra/godot-yandex-ads-android` (MIT) and is
-adapted for Godot 4.7 and Yandex Mobile Ads SDK 8.4.0.
+Основа — `noctisalamandra/godot-yandex-ads-android` (MIT). Ветка квеста использует Godot 4.8 и Yandex Mobile Ads Mediation 8.8.1.0. Сборка описана в [Android Release](../../docs/ANDROID_RELEASE.md).
 
-The compiled AAR exposes banner, interstitial, and rewarded ads to GDScript.
-`yandex_ads.gd` is registered as the `YandexAdsService` autoload by
-`project.godot`.
+`YandexAdsService` получает разрешение от `GameServices`. После инициализации загружаются доступные полноэкранные форматы. Настройки повторов лежат в `data/ad_recovery.json`.
 
-## Ad unit configuration
+- `show_banner()`, `hide_banner()`, `remove_banner()` управляют баннером. Поздняя загрузка скрытого баннера не включает показ.
+- `show_interstitial(placement)` возвращает false, если показ сейчас невозможен. Навигация не должна ждать загрузки.
+- `show_rewarded_video(request_id, placement, validator)` может принять запрос в очередь. Передавайте уникальный ID и проверку актуальности. При уходе отменяйте ожидающий запрос через `cancel_pending_rewarded_request(request_id)`.
+- `rewarded_for_request` может прийти после закрытия. Фильтр последних 32 показов действует в памяти. Для игровых выплат потребуется отдельная идемпотентная запись в сохранении.
 
-Test ad unit IDs live in the `[yandex_ads]` section of `project.godot`:
-
-- `demo-banner-yandex`
-- `demo-interstitial-yandex`
-- `demo-rewarded-yandex`
-
-Replace all three values with production ad unit IDs before publishing.
-
-Android export uses the Gradle build. If the project does not yet contain an
-`android/` directory, run **Project > Install Android Build Template** once in
-Godot before exporting the APK/AAB.
-
-The project currently sets `age_restricted_user=false`. `user_consent` defaults
-to `false` and must only be switched to `true` after the app has actually
-obtained the user's consent where required.
-
-## Runtime API
-
-- `YandexAdsService.show_banner()` / `hide_banner()`
-- `YandexAdsService.show_interstitial() -> bool`
-- `YandexAdsService.show_rewarded_video() -> bool`
-- `YandexAdsService.rewarded(currency, amount)` signal
-
-Interstitial and rewarded ads are preloaded after SDK initialization. Their
-show methods return `false` while an ad is not ready and start a load if needed.
+К сюжетным переходам показы и выплаты не подключены.

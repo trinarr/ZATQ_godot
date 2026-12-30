@@ -20,8 +20,18 @@ Incremental change after `zombie_episode123_hotspot_frame_fit.patch` (local base
 
 OpenGL blur pixel checks pass: 18 checks, including retained pixels, one-shot rendering, sharp fallback, intermediate fade and exact sharp endpoint. The OpenGL modal/shadow regression passes 22 checks.
 
-Regression coverage includes original animation poses in all three episodes, eye closure, lift doors, death-pause policy, component screens, localized captions, QTE routes, world/hitbox alignment and item/result overlays. Tests run on Godot 4.6.1; the project declares Godot 4.7.
+Regression coverage includes original animation poses in all three episodes, eye closure, lift doors, death-pause policy, component screens, localized captions, QTE routes, world/hitbox alignment and item/result overlays. Tests run on Godot 4.6.1; the project declares Godot 4.8.
 
 Some older tests already fail unchanged on baseline: `pause_menu_test.gd` sends only a mouse press although dismissal now requires a full gesture; `item_popup_test.gd` expects superseded description coordinates; `story_graph_test.gd` compares legacy node data predating animation/pause updates (33 mismatches); `city_routes_test.gd` times out on baseline as well. These existing assertions/data were not changed by this patch.
 
 No Android FPS claim is made. Headless tests validate behavior and operation counts, while OpenGL tests validate rendered resources. Device profiling is still needed to quantify frame-time and memory improvements.
+
+## Local diagnostics on Godot 4.8
+
+Set `ZATQ_PROFILE=1` in the isolated test runner environment, or supply `-- --zatq-profile` in an isolated game launch. Only debug builds and the DEV feature accept this switch. Output uses the local log prefix `[ZATQ.Perf]` followed by JSON. No events are sent to analytics.
+
+- `quest` measures autoload preparation. Graph compilation overlaps localization. `graph_wait_us` measures the remaining wait or the synchronous fallback when `worker` is false.
+- `menu_ready` and `menu_draw` both start at Main._ready. The latter requires a rendered frame and reports the engine resource count. Do not add these durations together.
+- `prefetch` covers one batch until the pending queue drains, including frame waits. It reports loaded and failed requests, peak queue length, retained count and estimated texture bytes at four bytes per pixel. The estimate excludes driver overhead and mipmaps.
+
+Use `tools/runtime_optimization_test.gd` with GPU in a verified isolated profile. Compare runs on the same device with matching renderer and cache state. Headless runs omit drawing and texture uploads.

@@ -13,7 +13,7 @@ config_version=5
 config/name="Zombie Apocalypse: The Quest"
 config/version="2.0.0"
 run/main_scene="res://scenes/Main.tscn"
-config/features=PackedStringArray("4.7", "Mobile")
+config/features=PackedStringArray("4.8", "Mobile")
 run/max_fps=60
 boot_splash/show_image=false
 config/icon="res://icon.png"
@@ -40,7 +40,7 @@ window/stretch/aspect="expand"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/GodotAndroidYandexAds/plugin.cfg", "res://addons/dev-console/plugin.cfg", "res://addons/dialogue_nodes/plugin.cfg")
+enabled=PackedStringArray("res://addons/GodotAndroidYandexAds/plugin.cfg", "res://addons/dev-console/plugin.cfg", "res://addons/dialogue_nodes/plugin.cfg", "res://addons/release_guard/plugin.cfg", "res://addons/ZatqFirebase/plugin.cfg")
 
 [gui]
 

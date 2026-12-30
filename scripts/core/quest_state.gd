@@ -1,10 +1,12 @@
 extends Node
+const METRICS := preload("res://scripts/core/runtime_metrics.gd")
 const LOC := preload("res://scripts/core/localization.gd")
 
 signal changed
+signal episode_finished(number: int, alive: bool)
 signal save_failed(message: String)
 
-const STORY_GRAPH := preload("res://addons/story_graph/graph.gd")
+const STORY_BUNDLE := preload("res://scripts/core/story_bundle.gd")
 const SAVE_PATH := "user://zombie_quest_v1.json"
 const TMP_PATH := "user://zombie_quest_v1.tmp"
 const BACKUP_PATH := "user://zombie_quest_v1.bak"
@@ -38,25 +40,34 @@ var current_resolutions := 0
 var save_writes := 0
 var _last_saved_text := ""
 var _last_saved_paths := ""
+var _save_block_reason := ""
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED: _view_cache.clear()
 
+# The worker owns its dictionaries. TranslationServer and saves stay on the main thread.
 func _ready() -> void:
+	var start := METRICS.mark()
+	var worker := Thread.new()
+	var started := worker.start(STORY_BUNDLE.prepare) == OK
+	var localization := METRICS.mark()
 	LOC.prepare()
-	for filename: String in DirAccess.get_files_at("res://data/story_graphs"):
-		if not filename.begins_with("episode") or not filename.ends_with(".json"): continue
-		var path: String = "res://data/story_graphs/" + filename
-		var graph: Dictionary = STORY_GRAPH.load_graph(path)
-		var errors: PackedStringArray = STORY_GRAPH.validate(graph)
-		if not errors.is_empty():
-			push_error("Invalid story graph: " + path + "\n" + "\n".join(errors))
-			continue
-		nodes.merge(STORY_GRAPH.compile(graph), true)
-		episode_starts[int(graph.episode)] = graph.start
-		episode_defaults[int(graph.episode)] = graph.get("variables",{})
-		episode_metadata[int(graph.episode)] = graph
+	var join := METRICS.mark()
+	var episodes: Array[Dictionary] = worker.wait_to_finish() if started else STORY_BUNDLE.prepare()
+	var merged := METRICS.mark()
+	for bundle: Dictionary in episodes:
+		var metadata: Dictionary = bundle.metadata
+		var number := int(metadata.episode)
+		nodes.merge(bundle.screens, true)
+		episode_starts[number] = metadata.start
+		episode_defaults[number] = metadata.get("variables", {})
+		episode_metadata[number] = metadata
+	var save := METRICS.mark()
 	_load_save()
+	if METRICS.enabled:
+		METRICS.report("quest", start, {"localization_us": join - localization,
+			"graph_wait_us": merged - join, "merge_us": save - merged,
+			"save_read_us": METRICS.mark() - save, "episodes": episodes.size(), "worker": started})
 
 func current(id: String = "") -> Dictionary:
 	var key: String = current_id if id.is_empty() else id
@@ -188,8 +199,10 @@ func _enter(id: String) -> void:
 	var additions: Dictionary = current().get("add", {})
 	for key in additions:
 		flags[key] = flags.get(key,0) + additions[key]
+	var already_recorded := result_recorded
 	_record_result()
-	save_game()
+	if save_game() and not already_recorded and result_recorded:
+		episode_finished.emit(episode, bool(current().get("alive", false)))
 	changed.emit()
 
 func _record_result() -> void:
@@ -227,7 +240,13 @@ func dismiss_scene_narrative() -> void:
 func navigate_apartment(target: String) -> void:
 	# Reviewed apartment passages and the entry to the elevator landing.
 	if scene_narrative_pending(): return
-	if (current_id == "morning_choice" and target in ["transport", "apartment_window", "tv"]) or (current_id == "transport" and target in ["morning_choice", "lift"]):
+	if current_id == "transport" and target == "lift":
+		for choice: Dictionary in available_choices():
+			if choice.get("next", "") == target:
+				_apply_choice(choice)
+				return
+		return
+	if (current_id == "morning_choice" and target in ["transport", "apartment_window", "tv"]) or (current_id == "transport" and target == "morning_choice"):
 		_enter(target)
 
 func inspect_apartment_object(target: String) -> void:
@@ -248,7 +267,9 @@ func choose(index: int) -> void:
 	var choices: Array = available_choices()
 	if index < 0 or index >= choices.size():
 		return
-	var choice: Dictionary = choices[index]
+	_apply_choice(choices[index])
+
+func _apply_choice(choice: Dictionary) -> void:
 	if choice.get("disabled",false): return
 	if choice.get("action", "") == "channel":
 		next_channel()
@@ -427,11 +448,33 @@ func _migrate_episode_aliases(data: Variant) -> Variant:
 	return data
 
 func _load_save() -> void:
-	var data: Variant = _read(save_path)
-	if not _valid(data):
-		data = _read(backup_path)
-		if not _valid(data):
-			return
+	_last_saved_text = ""
+	_last_saved_paths = ""
+	recovery_message = ""
+	_save_block_reason = ""
+	var data: Variant = null
+	var selected := ""
+	# Check all three before a later save can truncate or replace any of them.
+	for path: String in [save_path, tmp_path, backup_path]:
+		var candidate: Variant = _read(path)
+		if candidate is Dictionary:
+			var version: Variant = candidate.get("version")
+			if (version is int or version is float) and version > VERSION:
+				_save_block_reason = "@loc:ui.quest_state.newer"
+				recovery_message = LOC.text(_save_block_reason)
+				return
+		if selected.is_empty() and _valid(candidate):
+			selected = path
+			data = candidate
+	if selected.is_empty(): return
+	if selected == tmp_path:
+		# Preserve the only complete snapshot before opening tmp for writing again.
+		if DirAccess.rename_absolute(tmp_path, save_path) != OK:
+			_save_block_reason = "@loc:ui.quest_state.locked"
+			recovery_message = LOC.text(_save_block_reason)
+		else:
+			recovery_message = LOC.text("@loc:ui.quest_state.recovered_tmp")
+	elif selected == backup_path:
 		recovery_message = LOC.text("@loc:ui.quest_state.1")
 	current_id = data.current_id
 	popup_origin = data.get("popup_origin","")
@@ -466,6 +509,9 @@ func _load_save() -> void:
 	if has_progress: _record_result()
 
 func save_game() -> bool:
+	if not _save_block_reason.is_empty():
+		save_failed.emit(LOC.text(_save_block_reason))
+		return false
 	var serialized: String = JSON.stringify(_snapshot())
 	var paths: String = save_path + "|" + tmp_path + "|" + backup_path
 	if serialized == _last_saved_text and paths == _last_saved_paths and FileAccess.file_exists(save_path): return true

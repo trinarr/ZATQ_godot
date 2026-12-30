@@ -2,19 +2,39 @@
 extends RefCounted
 # Canonical graph -> existing runtime screen records. IDs are stable save anchors.
 const SCENE_TYPES := ["scene", "dialogue", "code", "qte"]
-static func target(graph: Dictionary, id: String, port: String) -> String:
+# A pass owns its index. The editor can mutate the original edges between calls.
+static func _indexed(graph: Dictionary) -> Dictionary:
+ var view := graph.duplicate()
+ var outgoing := {}
+ var routed := {}
  for edge: Dictionary in graph.get("edges", []):
+  var source: String = edge.get("from", "")
+  if not outgoing.has(source): outgoing[source] = []
+  outgoing[source].append(edge)
+  var port: String = edge.get("port", "")
+  if port == "pickup" or port.begins_with("route:"): routed[edge.get("to", "")] = true
+ view._outgoing = outgoing
+ view._routed = routed
+ return view
+
+static func _edges_from(graph: Dictionary, id: String) -> Array:
+ if graph.has("_outgoing"): return graph._outgoing.get(id, [])
+ return graph.get("edges", [])
+
+static func target(graph: Dictionary, id: String, port: String) -> String:
+ for edge: Dictionary in _edges_from(graph, id):
   if edge.get("from") == id and edge.get("port") == port: return edge.get("to", "")
  return ""
 static func ports(graph: Dictionary, id: String, prefix: String) -> Array:
  var result: Array = []
- for edge: Dictionary in graph.get("edges", []):
+ for edge: Dictionary in _edges_from(graph, id):
   if edge.get("from") == id and str(edge.get("port", "")).begins_with(prefix): result.append(edge.port)
  result.sort_custom(func(a, b): return int(a.get_slice(":", 1)) < int(b.get_slice(":", 1)))
  return result
 static func payload(graph: Dictionary, id: String) -> Dictionary:
  return graph.get("nodes", {}).get(id, {}).get("data", {}).duplicate(true)
 static func compile(graph: Dictionary) -> Dictionary:
+ graph = _indexed(graph)
  var output: Dictionary = {}
  for id: String in graph.get("nodes", {}):
   var record: Dictionary = graph.nodes[id]
@@ -63,25 +83,57 @@ static func compile(graph: Dictionary) -> Dictionary:
    data.choices.append(choice)
   output[id] = data
  return output
+const ART_INDEX := "res://data/story_art_index.idx"
 static var component_art_names: Dictionary = {}
 static var components_loaded: bool = false
+
+# Export and source-mode validation use the same set of manifests.
+static func scan_component_art() -> Dictionary:
+ var names := {}
+ for filename: String in DirAccess.get_files_at("res://data"):
+  if filename != "ui_components.json" and not (filename.begins_with("episode") and (filename.ends_with("_components.json") or filename.ends_with("_animations.json"))): continue
+  if filename.ends_with("_text_animations.json") or filename.ends_with("_ui_animations.json"): continue
+  var path: String = "res://data/" + filename
+  var parts: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+  if parts is Dictionary: parts = parts.get("art", parts)
+  if not parts is Dictionary:
+   push_error("Invalid component manifest: " + path)
+   return {}
+  for key: String in parts: names[key] = true
+ return names
+
+static func encode_art_index(names: Dictionary) -> String:
+ var keys := names.keys()
+ keys.sort()
+ var body := JSON.stringify(keys)
+ return body.sha256_text() + "\n" + body
+
+static func decode_art_index(text: String) -> Dictionary:
+ var data := text.split("\n", true, 1)
+ if data.size() != 2 or data[0] != data[1].sha256_text(): return {}
+ var json := JSON.new()
+ if json.parse(data[1]) != OK or not json.data is Array: return {}
+ var names := {}
+ for key: Variant in json.data:
+  if not key is String or key.is_empty() or names.has(key): return {}
+  names[key] = true
+ return names
+
 static func has_art(name: String) -> bool:
  if not components_loaded:
-  for filename: String in DirAccess.get_files_at("res://data"):
-   if filename != "ui_components.json" and not (filename.begins_with("episode") and (filename.ends_with("_components.json") or filename.ends_with("_animations.json"))): continue
-   if filename.ends_with("_text_animations.json") or filename.ends_with("_ui_animations.json"): continue
-   var path: String = "res://data/" + filename
-   var parts: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-   if parts is Dictionary:
-    parts = parts.get("art", parts)
-    for key: String in parts: component_art_names[key] = true
+  if not Engine.is_editor_hint() and FileAccess.file_exists(ART_INDEX):
+   component_art_names = decode_art_index(FileAccess.get_file_as_string(ART_INDEX))
+   if component_art_names.is_empty(): push_warning("Invalid story art index, scanning manifests")
+  if component_art_names.is_empty(): component_art_names = scan_component_art()
   components_loaded = true
  return component_art_names.has(name)
+
 static func validate(graph: Dictionary) -> PackedStringArray:
  var errors := PackedStringArray()
  if graph.get("version") != 1 or not graph.get("nodes") is Dictionary or not graph.get("edges") is Array:
   errors.append("Неверный формат графа")
   return errors
+ graph = _indexed(graph)
  var ids: Dictionary = graph.nodes
  var occupied := {}
  for edge: Dictionary in graph.edges:
@@ -111,10 +163,7 @@ static func validate(graph: Dictionary) -> PackedStringArray:
   if not node.get("data") is Dictionary: errors.append("Неверные данные: " + id)
   if node.get("type") == "choice" and node.data.get("action", "") != "channel" and target(graph,id,"next").is_empty(): errors.append("Нет перехода после ответа: " + id)
   if node.get("type") == "condition" and not node.data.has("patch"):
-   var used_for_route := false
-   for edge: Dictionary in graph.edges:
-    if edge.to == id and (edge.port == "pickup" or str(edge.port).begins_with("route:")): used_for_route = true
-   if used_for_route and target(graph,id,"true").is_empty(): errors.append("Нет условного перехода: " + id)
+   if graph._routed.has(id) and target(graph,id,"true").is_empty(): errors.append("Нет условного перехода: " + id)
  for id: String in ids:
   var record: Dictionary = ids[id]
   if record.type not in SCENE_TYPES: continue

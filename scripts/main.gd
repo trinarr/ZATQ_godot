@@ -48,7 +48,12 @@ var selector_index: int = 0
 var selectors: Array = []
 var quiz: RefCounted = preload("res://scripts/core/quiz_state.gd").new()
 
+const METRICS := preload("res://scripts/core/runtime_metrics.gd")
+var services := preload("res://scripts/services/game_services.gd").new()
+
 func _ready() -> void:
+	var start := METRICS.mark()
+	add_child(services)
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	viewport_canvas = SAFE_CANVAS.new()
@@ -82,6 +87,15 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_stage)
 	_show_menu()
 	if not Quest.recovery_message.is_empty(): _notify(Quest.recovery_message)
+
+	if METRICS.enabled:
+		METRICS.report("menu_ready", start)
+		if DisplayServer.get_name() != "headless":
+			RenderingServer.frame_post_draw.connect(_first_menu_draw.bind(start), CONNECT_ONE_SHOT)
+
+func _first_menu_draw(start: int) -> void:
+	if is_inside_tree() and section == "menu":
+		METRICS.report("menu_draw", start, {"resources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))})
 
 func _exit_tree() -> void:
 	_stop_cutscene()
@@ -439,9 +453,22 @@ func _show_help() -> void:
 	section = "help"
 	_reset_screen(true)
 	_art("help")
+	if services.ads_available() or services.analytics_available():
+		_brush_button("@loc:ui.privacy.title", Rect2(95, 360, 284, 48), _show_privacy)
 	_hit(LOC.text("@loc:ui.main.20"),Rect2(652,374,57,60),_show_menu)
 	_mount_menu_logo(null,140)
 	_animate_menu_panel("help")
+
+func _show_privacy() -> void:
+	if section != "help" or is_instance_valid(overlay): return
+	var panel := preload("res://scripts/ui/privacy_panel.gd").new()
+	overlay = panel
+	_attach_panel(panel)
+	panel.close_requested.connect(_close_overlay)
+	panel.save_error.connect(func():
+		_close_overlay()
+		_notify(LOC.text("@loc:ui.privacy.error")))
+	panel.open(services)
 
 func _request_new(number: int = 0) -> void:
 	if number == 0: number = Quest.episode
@@ -460,8 +487,11 @@ func _start_episode(number: int) -> void:
 	music.stop()
 	previous_node = ""
 	Quest.new_game(number)
+	services.track("episode_started", {"episode": Quest.episode})
 
 func _resume() -> void:
+	if section == "menu" and Quest.has_progress:
+		services.track("episode_resumed", {"episode": Quest.episode})
 	if paused and (is_instance_valid(viewport_canvas.episode_timeline) or is_instance_valid(decision_dialog) or is_instance_valid(elevator_view) or is_instance_valid(television_view)):
 		paused = false
 		if is_instance_valid(television_view): television_view.suspended = false

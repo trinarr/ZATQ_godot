@@ -1,0 +1,16 @@
+{
+  "rustore": {
+    "banner_id": "",
+    "interstitial_id": "",
+    "rewarded_id": "",
+    "google_ads_enabled": false,
+    "google_application_id": ""
+  },
+  "google_play": {
+    "banner_id": "",
+    "interstitial_id": "",
+    "rewarded_id": "",
+    "google_ads_enabled": false,
+    "google_application_id": ""
+  }
+}

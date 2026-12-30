@@ -12,6 +12,21 @@ func check(value: bool, message: String) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
+func enter_hall() -> void:
+	quest.dismiss_scene_narrative()
+	quest.navigate_apartment("transport")
+	check(quest.current_id == "transport", "entered hallway")
+	quest.dismiss_scene_narrative()
+
+func leave_with_keys() -> void:
+	enter_hall()
+	quest.take_apartment_keys()
+	check(quest.current_id == "keys" and quest.flags.TakenKey, "keys recorded")
+	quest.choose(0)
+	check(quest.current_id == "transport" and quest.available_choices().size() == 1, "no duplicate keys")
+	quest.navigate_apartment("lift")
+	check(quest.current_id == "transport_choice", "transport popup with keys")
+
 func run() -> void:
 	quest = root.get_node("Quest")
 	quest.save_path = "user://zombie_quest_smoke.json"
@@ -26,9 +41,9 @@ func run() -> void:
 	quest.choose(0)
 	quest.choose(0)
 	check(quest.current_id == "morning_choice", "intro text chain")
-	quest.choose(0)
+	enter_hall()
 	check(quest.available_choices().size() == 2, "keys offered")
-	quest.choose(0)
+	quest.navigate_apartment("lift")
 	check(quest.current_id == "lift", "no keys skips transport popup")
 	quest.choose(0)
 	quest.choose(0)
@@ -48,15 +63,9 @@ func run() -> void:
 	quest.next_channel()
 	check(quest.current_id == "morning_choice", "return after last channel")
 	# Take keys -> return, no duplicate item button -> choose car.
+	leave_with_keys()
 	quest.choose(0)
-	quest.choose(1)
-	check(quest.flags.TakenKey, "keys recorded")
-	quest.choose(0)
-	check(quest.available_choices().size() == 1, "no duplicate keys")
-	quest.choose(0)
-	check(quest.current_id == "transport_choice", "transport popup with keys")
-	quest.choose(0)
-	check(quest.flags.Auto == 1, "car flag")
+	check(quest.current_id == "lift" and quest.flags.Auto == 1, "car flag")
 	quest.choose(0)
 	quest.choose(0)
 	check(quest.current_id == "city_car", "car boundary")
@@ -77,11 +86,11 @@ func run() -> void:
 	check(quest.save_game(), "replace corrupt primary without destroying backup")
 	# Walking even with keys, restart clears inventory.
 	scene._start()
-	quest._enter("keys")
 	quest.choose(0)
 	quest.choose(0)
+	leave_with_keys()
 	quest.choose(1)
-	check(quest.flags.Auto == 0, "explicit walking flag")
+	check(quest.current_id == "lift" and quest.flags.Auto == 0, "explicit walking flag")
 	quest.choose(0)
 	quest.choose(0)
 	check(quest.current_id == "city_foot", "walking with keys")

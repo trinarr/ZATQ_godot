@@ -18,6 +18,7 @@ var tabs: TabContainer
 
 
 func _enter_tree() -> void:
+	if DisplayServer.get_name() == "headless": return
 	editor = EditorScene.instantiate()
 	editor.name = "Диалоги Dialogue Nodes"
 	tabs = TabContainer.new()
@@ -60,6 +61,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if DisplayServer.get_name() == "headless": return
 	# remove from main viewport
 	if is_instance_valid(editor):
 		tabs.queue_free()

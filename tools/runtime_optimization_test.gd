@@ -32,7 +32,12 @@ func run() -> void:
  ui._lock_pause();quest._enter("shop_window")
  check(ui._can_pause(),"persistent screen clears previous death lock")
  quest._enter("transport")
- var hotspot: Button=ui.world_layer.find_child(ui.LOC.text("@loc:ui.main.43"),true,false)
+ quest.dismiss_scene_narrative()
+ var hotspot: Button=ui.world_layer.find_child("hall_keys",true,false)
+ if not is_instance_valid(hotspot):
+  push_error("Missing hallway key hotspot after narrative")
+  quit(1)
+  return
  ui._show_pause();hotspot.pressed.emit()
  check(quest.current_id=="transport" and not quest.flags.TakenKey,"reused shell preserves modal input barrier")
  ui._resume()
