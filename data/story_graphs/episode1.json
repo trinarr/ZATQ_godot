@@ -53,7 +53,7 @@
 			"type": "scene",
 			"data": {
 				"source": "Episode1 frame 3 / Symbol 2805, 2809, 2817",
-				"text": "ТЕСТ",
+				"text": "@loc:episode1.nodes.morning_choice.data.preview",
 				"narrative_flag": "ApartmentLivingIntroSeen"
 			},
 			"position": [
@@ -126,7 +126,7 @@
 			"type": "scene",
 			"data": {
 				"source": "Episode1 frame 5 / Symbol 2848",
-				"text": "Тест",
+				"text": "@loc:episode1.nodes.transport.data.preview",
 				"sound": "FootSteps",
 				"narrative_flag": "ApartmentHallIntroSeen"
 			},
@@ -4991,24 +4991,25 @@
 		"apartment_window": {
 			"type": "scene",
 			"data": {
-				"text": "ТЕСТ"
+				"source": "ZATQ apartment / living_window",
+				"text": "@loc:episode1.nodes.apartment_window.data.text"
 			},
 			"position": [
 				3400,
 				-1300
 			],
-			"title": "Осмотр окна"
+			"title": "@loc:episode1.nodes.apartment_window.title"
 		},
 		"apartment_window__choice_0": {
 			"type": "choice",
 			"data": {
-				"text": "@loc:ui.apartment.to_living"
+				"text": "@loc:episode1.nodes.apartment_window__choice_0.data.text"
 			},
 			"position": [
 				3790,
 				-1300
 			],
-			"title": "Возврат в гостиную"
+			"title": "@loc:episode1.nodes.apartment_window__choice_0.title"
 		},
 		"apartment_phone": {
 			"type": "scene",
@@ -5016,24 +5017,25 @@
 				"kind": "object_inspection",
 				"inspection_origin": "morning_choice",
 				"inspection_region": "living_phone",
-				"text": "ТЕСТ"
+				"source": "ZATQ apartment / living_phone",
+				"text": "@loc:episode1.nodes.apartment_phone.data.text"
 			},
 			"position": [
 				3400,
 				-1800
 			],
-			"title": "Осмотр телефона"
+			"title": "@loc:episode1.nodes.apartment_phone.title"
 		},
 		"apartment_phone__close": {
 			"type": "choice",
 			"data": {
-				"text": "@loc:ui.main.45"
+				"text": "@loc:episode1.nodes.apartment_phone__close.data.text"
 			},
 			"position": [
 				3790,
 				-1800
 			],
-			"title": "Закрыть осмотр"
+			"title": "@loc:episode1.nodes.apartment_phone__close.title"
 		}
 	},
 	"edges": [

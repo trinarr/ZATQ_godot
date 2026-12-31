@@ -34,8 +34,8 @@ func run() -> void:
 	check(components.layout_bg_apartment_window[0].rect == [60.0,36.0,680.0,408.0], "window city is centered at 85 percent")
 	check(components.layout_bg_apartment_window[0].shader == "res://shaders/city_window_grade.gdshader", "window city has a separate cool grade")
 	var window_parts: Array = components.layout_bg_apartment_window
-	var collision: Array = window_parts.filter(func(part): return part.get("source", "") == "window_overlay:side_impact_collision")
-	check(collision.size() == 1 and collision[0].texture == "apartment/window_collision.png", "side impact replaces the old collision and both road bodies")
+	check(window_parts[0].texture == "apartment/window_street.png", "window uses the street with the baked collision")
+	check(not window_parts.any(func(part): return part.get("texture", "") == "apartment/window_collision.png"), "collision is not drawn twice")
 	var glass: Array = window_parts.filter(func(part): return part.get("source", "") == "window_overlay:glass_reflections")
 	check(glass.size() == 1 and glass[0].shader == "res://shaders/window_glass.gdshader", "glass reflections have a separate world layer")
 	var dust: Array = window_parts.filter(func(part): return part.get("source", "").begins_with("window_overlay:plain_glass_dust_"))

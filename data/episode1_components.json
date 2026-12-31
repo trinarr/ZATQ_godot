@@ -2227,7 +2227,7 @@
   "layout_bg_apartment_window": [
     {
       "type": "texture",
-      "texture": "episode1_components/part_b8d17e737293206d9d10.png",
+      "texture": "apartment/window_street.png",
       "rect": [
         60,
         36,
@@ -2236,58 +2236,7 @@
       ],
       "shader": "res://shaders/city_window_grade.gdshader",
       "layer": "background",
-      "source": "reused:approved_city_85_percent"
-    },
-    {
-      "type": "texture",
-      "texture": "episode1_components/part_683fbdad938ef1f73321.png",
-      "region": [
-        75,
-        630,
-        1480,
-        341
-      ],
-      "rect": [
-        91.50092649783818,
-        300.7167868177137,
-        621.6182828906733,
-        143.2832131822863
-      ],
-      "layer": "background",
-      "source": "window_overlay:street_activity",
-      "shader": "res://shaders/city_window_grade.gdshader"
-    },
-    {
-      "type": "texture",
-      "texture": "episode1_components/part_683fbdad938ef1f73321.png",
-      "region": [
-        1090,
-        350,
-        450,
-        300
-      ],
-      "rect": [
-        517.8134651019147,
-        183.0648815653965,
-        189.00555898702902,
-        126.05561277033985
-      ],
-      "layer": "background",
-      "source": "window_overlay:side_street_activity",
-      "shader": "res://shaders/city_window_grade.gdshader"
-    },
-    {
-      "type": "texture",
-      "texture": "apartment/window_collision.png",
-      "rect": [
-        484.21247683755405,
-        346.9371781668383,
-        197.40580605311922,
-        97.06282183316168
-      ],
-      "layer": "background",
-      "source": "window_overlay:side_impact_collision",
-      "shader": "res://shaders/city_window_grade.gdshader"
+      "source": "painted:city_window"
     },
     {
       "type": "texture",

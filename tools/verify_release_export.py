@@ -146,7 +146,7 @@ def report_size(archive):
 def check_apk(archive, aapt, ads):
     require(aapt, "APK verification requires --aapt")
     manifest = subprocess.check_output([aapt, "dump", "badging", archive.filename], encoding="utf-8", errors="replace")
-    for field in ("package: name='com.trinarr.ZombieApocalypseTheQuest'", "sdkVersion:'24'", "targetSdkVersion:'36'"):
+    for field in ("package: name='com.trinarr.ZATQ'", "sdkVersion:'24'", "targetSdkVersion:'36'"):
         require(field in manifest, f"Wrong manifest {field}")
     require("application-debuggable" not in manifest, "Debug application")
     tree = subprocess.check_output([aapt, "dump", "xmltree", archive.filename, "AndroidManifest.xml"],

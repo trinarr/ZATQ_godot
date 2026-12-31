@@ -277,15 +277,6 @@ func _opening_art(name: String) -> Control:
 	_component_backdrop("layout_bg_" + name)
 	return _world_art("layout_controls_tv" if name.begins_with("tv_") else "layout_controls_transport_no_keys" if name == "transport" and Quest.flags.TakenKey else "layout_controls_" + name)
 
-func _world_highlight_hit(label: String, artwork: String, source: String, action: Callable) -> Button:
-	# A hotspot and its glow share one contour and authored bounds.
-	for part: Dictionary in episode_components.get(artwork,[]):
-		if part.get("type","") == "highlight" and part.get("source","") == source:
-			var r: Array = part.rect
-			return _world_hit(label,Rect2(r[0],r[1],r[2],r[3]),action,part.region)
-	push_error("Missing interactive highlight: "+artwork+" / "+source)
-	return null
-
 func _opening_caption(node: Dictionary, y_override: float = -1.0) -> void:
 	if str(node.get("text", "")).strip_edges().is_empty(): return
 	var y: float = 416 if Quest.current_id in ["wake","screams","transport"] else 445

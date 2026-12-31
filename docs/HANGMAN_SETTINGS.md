@@ -12,7 +12,7 @@
 | Плагины | GodotAndroidYandexAds с Android AAR и исходником, DevConsole с логированием и открытием четырьмя касаниями в правом верхнем углу в debug |
 | Android | Gradle, APK, min SDK 24 / target SDK 35, четыре архитектуры, immersive, edge_to_edge=false, резервное копирование выключено |
 | Разрешения Android | Internet, Network State, Vibrate; остальные выключены, как в Hangman |
-| Идентичность | Zombie Apocalypse: The Quest; com.trinarr.ZombieApocalypseTheQuest; версия 0.2.0 / код 1 |
+| Идентичность | Zombie Apocalypse: The Quest; com.trinarr.ZATQ; версия 0.2.0 / код 1 |
 | Иконка | Текущая icon.png Zombie; адаптивные слои используют стандартные значения экспортера |
 | Реклама | Демо-блоки из настроек; ID реальных блоков Hangman заменены настройками Zombie |
 
